@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teddy Surprise</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050508;
+      font-family: 'Inter', sans-serif;
+      color: #ffffff;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .replay-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 194, 209, 0.35);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: all 0.25s ease;
+    }
+
+    .replay-btn:hover {
+      background: rgba(255, 155, 176, 0.2);
+      border-color: rgba(255, 194, 209, 0.75);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(255, 77, 109, 0.25);
+    }
+
+    .replay-btn:active {
+      transform: translateY(0px) scale(0.97);
+    }
+  </style>
+</head>
+<body class="relative w-full h-full bg-[#050508]">
+  <!-- Canvas layar penuh untuk animasi ASCII -->
+  <canvas id="scene"></canvas>
+
+  <!-- Tombol Replay elegan di bagian bawah -->
+  <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3">
+    <button
+      id="replayBtn"
+      type="button"
+      class="replay-btn px-5 py-2.5 rounded-full text-sm font-medium text-pink-100 flex items-center gap-2 shadow-lg cursor-pointer"
+      aria-label="Replay animation"
+    >
+      <svg class="w-4 h-4 text-pink-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+      </svg>
+      <span>Replay</span>
+    </button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const replayBtn = document.getElementById('replayBtn');
+
+    // Palet warna sesuai desain
+    const BG_COLOR = '#050508';
+    const FUR_COLORS = ['#f4f6ff', '#d8e4ff', '#b8d0f8', '#f7c6d0', '#e6b8c4', '#cfd8f0'];
+    const INNER_EAR_COLORS = ['#ff9bb0', '#f4a4b8', '#ffd0dc'];
+    const HEART_COLORS = ['#ff2a3c', '#ff3b4f', '#e01e37', '#ff4d6d', '#c9182b'];
+    const BOX_COLORS = ['#ff99aa', '#ffc2cc', '#ffdde2', '#ffffff', '#ff6b81'];
+    const RIBBON_COLORS = ['#ffffff', '#ffe6eb', '#ffb3c1'];
+    const STAR_COLORS = ['#ffffff', '#cde0ff', '#ffd6e0', '#a8c5ff'];
+
+    // Bitmap teks "I LOVE YOU" di tengah hati
+    const LOVE_TEXT = [
+      '###   #   ###  #   # ###   #   #  ###  #   #',
+      ' #    #  #   # #   # #     #   # #   # #   #',
+      ' #    #  #   # #   # ###    ###  #   # #   #',
+      ' #    #  #   #  # #  #       #   #   # #   #',
+      '###   ### ###    #   ###     #    ###   ### '
+    ];
+
+    function pick(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function isInEllipse(x, y, cx, cy, rx, ry) {
+      const dx = (x - cx) / rx;
+      const dy = (y - cy) / ry;
+      return dx * dx + dy * dy <= 1.0;
+    }
+
+    function isInHeart(x, y) {
+      const nx = x / 115.0;
+      const ny = -(y - 35) / 108.0;
+      const a = nx * nx + ny * ny - 1;
+      return (a * a * a - nx * nx * ny * ny * ny) <= 0;
+    }
+
+    // Membangun titik-titik ASCII untuk Teddy Bear
+    function buildTeddyPoints() {
+      const points = [];
+      const stepX = 8;
+      const stepY = 10;
+
+      for (let y = -250; y < 270; y += stepY) {
+        for (let x = -220; x <= 220; x += stepX) {
+          let ch = null;
+          let color = null;
+          let glow = false;
+
+          const leftEar = isInEllipse(x, y, -95, -180, 48, 46);
+          const rightEar = isInEllipse(x, y, 95, -180, 48, 46);
+          const leftInner = isInEllipse(x, y, -95, -178, 25, 24);
+          const rightInner = isInEllipse(x, y, 95, -178, 25, 24);
+
+          const head = isInEllipse(x, y, 0, -110, 118, 92);
+          const leftEye = isInEllipse(x, y, -42, -125, 13, 15);
+          const rightEye = isInEllipse(x, y, 42, -125, 13, 15);
+          const snout = isInEllipse(x, y, 0, -78, 40, 28);
+          const nose = isInEllipse(x, y, 0, -86, 15, 10);
+
+          const body = isInEllipse(x, y, 0, 55, 125, 130);
+          const leftArm = isInEllipse(x, y, -135, 35, 58, 72);
+          const rightArm = isInEllipse(x, y, 135, 35, 58, 72);
+
+          const leftLeg = isInEllipse(x, y, -90, 200, 62, 48);
+          const rightLeg = isInEllipse(x, y, 90, 200, 62, 48);
+          const leftPad = isInEllipse(x, y, -90, 205, 30, 24);
+          const rightPad = isInEllipse(x, y, 90, 205, 30, 24);
+
+          const heart = isInHeart(x, y);
+
+          if (heart) {
+            ch = pick(['@', '#', '%', '*', '=']);
+            const dist = Math.hypot(x, y - 35);
+            color = dist < 50 ? '#ff3b5c' : pick(HEART_COLORS);
+          } else if (leftEye || rightEye || nose) {
+            // Dikosongkan agar mata dan hidung gelap terlihat jelas
+            continue;
+          } else if (snout) {
+            ch = pick(['*', '+', '=', '-']);
+            color = '#fff0f3';
+          } else if (leftPad || rightPad || leftInner || rightInner) {
+            ch = pick(['+', '*', '=']);
+            color = pick(INNER_EAR_COLORS);
+          } else if (leftEar || rightEar || head || body || leftArm || rightArm || leftLeg || rightLeg) {
+            const shade = (Math.sin(x * 0.08) + Math.cos(y * 0.09)) * 0.5;
+            if (shade > 0.35) {
+              ch = pick(['@', '#', '%']);
+            } else if (shade > -0.1) {
+              ch = pick(['*', '+', '=']);
+            } else {
+              ch = pick(['-', ':', '.']);
+            }
+            color = pick(FUR_COLORS);
+          }
+
+          if (ch && color) {
+            points.push({ tx: x, ty: y, ch, color, glow });
+          }
+        }
+      }
+
+      // Tambahkan teks "I LOVE YOU" putih bercahaya di dalam hati
+      const charW = 4.6;
+      const charH = 9.5;
+      const textW = LOVE_TEXT[0].length * charW;
+      const startX = -textW / 2;
+      const startY = 8;
+
+      for (let r = 0; r < LOVE_TEXT.length; r++) {
+        for (let c = 0; c < LOVE_TEXT[r].length; c++) {
+          if (LOVE_TEXT[r][c] === '#') {
+            points.push({
+              tx: startX + c * charW,
+              ty: startY + r * charH,
+              ch: pick(['@', '#']),
+              color: '#ffffff',
+              glow: true
+            });
+          }
+        }
+      }
+
+      return points;
+    }
+
+    // Membangun titik-titik 3D untuk kotak kado berpita
+    function buildBoxPoints() {
+      const pts = [];
+
+      // Sisi depan & belakang
+      for (let x = -65; x <= 65; x += 13) {
+        for (let y = -45; y <= 75; y += 13) {
+          for (const z of [-65, 65]) {
+            const isRib = Math.abs(x) < 12;
+            pts.push({
+              x, y, z,
+              ch: isRib ? '#' : '=',
+              color: pick(isRib ? RIBBON_COLORS : BOX_COLORS)
+            });
+          }
+        }
+      }
+
+      // Sisi kiri & kanan
+      for (let z = -65; z <= 65; z += 13) {
+        for (let y = -45; y <= 75; y += 13) {
+          for (const x of [-65, 65]) {
+            const isRib = Math.abs(z) < 12;
+            pts.push({
+              x, y, z,
+              ch: isRib ? '#' : '=',
+              color: pick(isRib ? RIBBON_COLORS : BOX_COLORS)
+            });
+          }
+        }
+      }
+
+      // Tutup atas
+      for (let x = -70; x <= 70; x += 14) {
+        for (let z = -70; z <= 70; z += 14) {
+          const isRib = Math.abs(x) < 14 || Math.abs(z) < 14;
+          pts.push({
+            x, y: -50, z,
+            ch: isRib ? '@' : '-',
+            color: pick(isRib ? RIBBON_COLORS : BOX_COLORS)
+          });
+        }
+      }
+
+      // Pita (bow) di atas kotak
+      for (let t = 0; t < 360; t += 18) {
+        const rad = (t * Math.PI) / 180;
+        const bx = 40 * Math.cos(rad);
+        const by = -80 - 25 * Math.abs(Math.sin(rad));
+        const bz = 15 * Math.sin(rad);
+        pts.push({ x: bx, y: by, z: bz, ch: '*', color: '#ffc2d1' });
+        pts.push({ x: -bx, y: by, z: -bz, ch: '*', color: '#ffe5ec' });
+      }
+
+      return pts;
+    }
+
+    // Variabel state layar & animasi
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let scaleUnit = 1;
+
+    let frame = 0;
+    let angle = 0;
+    let phase = 'box'; // 'box' -> 'burst' -> 'teddy'
+
+    let stars = [];
+    const boxPts = buildBoxPoints();
+    const teddyPts = buildTeddyPoints();
+    let particles = [];
+
+    function initStars() {
+      const count = Math.min(130, Math.max(70, Math.floor((width * height) / 9000)));
+      stars = Array.from({ length: count }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        ch: pick(['.', '*', '+']),
+        color: pick(STAR_COLORS),
+        phase: Math.floor(Math.random() * 60),
+        size: 9 + Math.random() * 4
+      }));
+    }
+
+    function resetAnimation() {
+      frame = 0;
+      angle = 0;
+      phase = 'box';
+
+      particles = teddyPts.map((pt) => {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 2.8 + Math.random() * 14;
+        return {
+          x: (Math.random() - 0.5) * 60,
+          y: (Math.random() - 0.5) * 60,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          tx: pt.tx,
+          ty: pt.ty,
+          ch: pt.ch,
+          color: pt.color,
+          glow: pt.glow
+        };
+      });
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Skala responsif agar muat rapi di HP maupun desktop
+      const minDim = Math.min(width, height);
+      scaleUnit = minDim / 640;
+      initStars();
+    }
+
+    function drawStars() {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        if ((frame + s.phase) % 24 < 18) {
+          ctx.font = `600 ${Math.round(s.size)}px "JetBrains Mono", monospace`;
+          ctx.fillStyle = s.color;
+          ctx.globalAlpha = 0.75;
+          ctx.fillText(s.ch, s.x, s.y);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function render() {
+      ctx.fillStyle = BG_COLOR;
+      ctx.fillRect(0, 0, width, height);
+
+      drawStars();
+
+      const cx = width / 2;
+      const cy = height / 2 - 12 * scaleUnit;
+      const fontSize = Math.max(7, Math.round(11 * scaleUnit));
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
+
+      if (phase === 'box') {
+        angle += 0.055;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const bob = Math.sin(frame * 0.14) * 10;
+
+        const projected = new Array(boxPts.length);
+        for (let i = 0; i < boxPts.length; i++) {
+          const p = boxPts[i];
+          const rx = p.x * cosA - p.z * sinA;
+          const rz = p.x * sinA + p.z * cosA;
+          const perspective = 340 / (340 + rz + 120);
+          projected[i] = {
+            rz,
+            sx: cx + rx * perspective * 1.35 * scaleUnit,
+            sy: cy + (p.y + bob) * perspective * 1.35 * scaleUnit,
+            ch: p.ch,
+            color: p.color
+          };
+        }
+
+        projected.sort((a, b) => b.rz - a.rz);
+
+        for (let i = 0; i < projected.length; i++) {
+          const item = projected[i];
+          ctx.fillStyle = item.color;
+          ctx.fillText(item.ch, item.sx, item.sy);
+        }
+
+        // Sekitar 3 detik (60fps ~ 180 frame)
+        if (frame > 160) {
+          phase = 'burst';
+          frame = 0;
+        }
+      } else if (phase === 'burst') {
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.94;
+          p.vy *= 0.94;
+
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.ch, cx + p.x * scaleUnit, cy + p.y * scaleUnit);
+        }
+
+        if (frame > 42) {
+          phase = 'teddy';
+          frame = 0;
+        }
+      } else if (phase === 'teddy') {
+        const pulse = Math.sin(frame * 0.075) * 3.0;
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += (p.tx - p.x) * 0.11;
+          p.y += (p.ty - p.y) * 0.11;
+
+          const drawX = cx + p.x * scaleUnit;
+          const drawY = cy + (p.y + (p.y > 0 ? pulse : 0)) * scaleUnit;
+
+          if (p.glow) {
+            ctx.shadowColor = '#ffffff';
+            ctx.shadowBlur = 10 * scaleUnit;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(p.ch, drawX, drawY);
+            ctx.shadowBlur = 0;
+          } else {
+            ctx.fillStyle = p.color;
+            ctx.fillText(p.ch, drawX, drawY);
+          }
+        }
+      }
+
+      frame++;
+      requestAnimationFrame(render);
+    }
+
+    replayBtn.addEventListener('click', () => {
+      resetAnimation();
+    });
+
+    window.addEventListener('resize', resize);
+
+    window.onload = function () {
+      resize();
+      resetAnimation();
+      render();
+    };
+  </script>
+</body>
+</html>
